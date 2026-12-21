@@ -15,7 +15,11 @@ spec:
     {{- end }}
   project: monitoring
   source:
+    {{- if .chart }}
+    chart: {{ .chart }}
+    {{- else }}
     path: {{ .path }}
+    {{- end }}
     {{- if .repoURL }}
     repoURL: {{ .repoURL }}
     {{- else }}
