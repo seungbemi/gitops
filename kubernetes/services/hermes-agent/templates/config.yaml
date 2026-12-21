@@ -7,6 +7,14 @@ metadata:
   labels:
     {{- include "hermes.labels" . | nindent 4 }}
 data:
+  mcp.toml: |
+    bind_address = "127.0.0.1"
+    port = "8080"
+    read_only = true
+    stateless = true
+    cluster_provider_strategy = "in-cluster"
+    toolsets = ["core"]
+    list_output = "table"
   config.yaml: |
     _config_version: {{ .Values.hermes.configVersion }}
     model:
