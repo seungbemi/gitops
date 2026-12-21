@@ -12,7 +12,7 @@ controllers:
         image:
           repository: alpine
           pullPolicy: IfNotPresent
-          tag: "3.24"
+          tag: "3.25"
         command: ["sh", "-c"]
         args:
           - |

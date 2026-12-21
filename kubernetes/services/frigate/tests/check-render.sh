@@ -4,9 +4,10 @@ chart_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 rendered="$(mktemp)"
 trap 'rm -f "$rendered"' EXIT
 helm lint "$chart_dir" --strict
+app_version=$(helm show chart "$chart_dir" | awk '/^appVersion:/ {print $2}')
 for release in frigate frigate-test; do
   helm template "$release" "$chart_dir" --namespace services > "$rendered"
-  python3 - "$rendered" "$release" <<'PY'
+  python3 - "$rendered" "$release" "$app_version" <<'PY'
 from pathlib import Path
 import re
 import sys
@@ -35,7 +36,8 @@ for label in ('instance', 'name'):
     )
 assert 'concurrencyPolicy: Forbid' in cron
 assert 'image: alpine:latest' in cron and 'python' not in cron
-assert 'ghcr.io/blakeblackshear/frigate:0.18.2' in deploy
+version = sys.argv[3]
+assert version and re.search(rf"^\s+image: ghcr\.io/blakeblackshear/frigate:{re.escape(version)}$", deploy, re.M)
 # Isolate the main container: the helper has independent HTTPS probes.
 main = deploy.split('        - env:')[-1]
 for probe in ('livenessProbe', 'readinessProbe', 'startupProbe'):
@@ -45,6 +47,6 @@ for probe in ('livenessProbe', 'readinessProbe', 'startupProbe'):
     assert 'timeoutSeconds: 5' in block and 'periodSeconds: 10' in block
     assert f"failureThreshold: {30 if probe == 'startupProbe' else 3}" in block
 assert 'maxSurge: 0' in deploy and 'maxUnavailable: 1' in deploy
-print(f"Verified {release}: shared PVC, read-only source, NFS scope, affinity, 0.18.2 API probes and migration startup budget")
+print(f"Verified {release}: shared PVC, read-only source, NFS scope, affinity, {version} API probes and migration startup budget")
 PY
 done
