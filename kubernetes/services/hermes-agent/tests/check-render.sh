@@ -19,6 +19,11 @@ test_gateway_digest="sha256:2222222222222222222222222222222222222222222222222222
 trap 'rm -f -- "$rendered" "$admin_rendered" "$rina_rendered" "$invalid" "$disabled" "$numeric_ids" "$gateway_only" "$dashboard_rendered" "$oidc_dashboard_rendered" "$rina_delegation_rendered"' EXIT INT TERM
 
 helm lint "$chart_dir"
+app_version=$(helm show chart "$chart_dir" | awk '/^appVersion:/ {print $2}')
+schema_version=$(awk '/^  configVersion:/ {print $2}' "$chart_dir/values.yaml")
+digest=$(awk '/^  image: &hermesImage/ {in_image=1} in_image && /^    digest:/ {print $2; exit}' "$chart_dir/values.yaml")
+[[ "$digest" =~ ^sha256:[a-f0-9]{64}$ && "$schema_version" =~ ^[0-9]+$ ]]
+hermes_image="nousresearch/hermes-agent:$app_version@$digest"
 
 if grep -Fq 'app.kubernetes.io/name:' "$chart_dir/templates/common.yaml"; then
   echo "common controller values must not override selector-owned name labels" >&2
@@ -396,7 +401,7 @@ fi
 
 grep -Fq 'namespace: rina-company' "$rendered"
 grep -Fq 'trust: full' "$rendered"
-grep -Fq '_config_version: 51' "$rendered"
+grep -Fq "_config_version: $schema_version" "$rendered"
 grep -Fq 'checksum/hermes-config:' "$rendered"
 grep -Fq 'checksum/hermes-agent-profile:' "$rendered"
 grep -Fq 'The Wiki.js knowledge base is the canonical durable knowledge store.' "$rendered"
@@ -412,7 +417,7 @@ if grep -Fq 'HERMES_GATEWAY_NO_SUPERVISE' "$rendered"; then
   exit 1
 fi
 if [ "$(grep -Fc 'hermes_cli\.main.*gateway run --replace$' "$admin_rendered")" -ne 2 ]; then
-  echo 'Hermes liveness and readiness probes must match the v0.22.5 s6/Python shim' >&2
+  echo 'Hermes liveness and readiness probes must match the s6/Python shim' >&2
   exit 1
 fi
 grep -Fq 'name: hermes-admin-environment' "$rendered"
@@ -470,17 +475,24 @@ if grep -Fq 'model_drift_guard:' "$admin_rendered"; then
   echo 'removed Hermes cron.model_drift_guard key must not be rendered' >&2
   exit 1
 fi
-if [ "$(grep -Fc 'image: nousresearch/hermes-agent:v0.22.5@sha256:9c5561579f3ffdf333401797094ac3a743738d6c25d40f4331c7bf77b694238d' "$admin_rendered")" -ne 3 ]; then
+if [ "$(grep -Fc "image: $hermes_image" "$admin_rendered")" -ne 3 ]; then
   echo 'version check, bootstrap, and gateway must use the same pinned Hermes image' >&2
   exit 1
 fi
-if [ "$(grep -Fc 'image: nousresearch/hermes-agent:v0.22.5@sha256:9c5561579f3ffdf333401797094ac3a743738d6c25d40f4331c7bf77b694238d' "$dashboard_rendered")" -ne 4 ]; then
+if [ "$(grep -Fc "image: $hermes_image" "$dashboard_rendered")" -ne 4 ]; then
   echo 'enabled dashboard must use the same pinned Hermes image as all runtime containers' >&2
   exit 1
 fi
 grep -Fq 'name: EXPECTED_HERMES_VERSION' "$admin_rendered"
-grep -Fq 'value: v0.22.5' "$admin_rendered"
+grep -Fq "value: $app_version" "$admin_rendered"
 grep -Fq '/opt/hermes/.venv/bin/hermes --version' "$admin_rendered"
+for profile in "$admin_rendered" "$rina_rendered"; do
+  grep -Fq -- '--config=/etc/kubernetes-mcp/config.toml' "$profile"
+  grep -Fq 'read_only = true' "$profile"
+  grep -Fq 'bind_address = "127.0.0.1"' "$profile"
+  grep -Fq 'cluster_provider_strategy = "in-cluster"' "$profile"
+  grep -Fq 'toolsets = ["core"]' "$profile"
+done
 grep -Fq 'default: "openrouter/auto"' "$admin_rendered"
 grep -A2 -F 'fallback_model:' "$admin_rendered" | grep -Fq 'model: "openai/gpt-5.6-luna"'
 if grep -Fq 'sort: price' "$admin_rendered"; then

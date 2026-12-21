@@ -19,10 +19,10 @@ profile:
 hermes:
   image: &hermesImage
     repository: nousresearch/hermes-agent
-    tag: v0.22.5
-    digest: sha256:9c5561579f3ffdf333401797094ac3a743738d6c25d40f4331c7bf77b694238d
+    tag: v0.23.6
+    digest: sha256:0baca7f8fc79c3cac0b06d3537e8d2e98b5ee1283f2d7d73a763d42cabfa579b
     pullPolicy: IfNotPresent
-  configVersion: 51
+  configVersion: 56
 
 model:
   main: openai/gpt-5.6-luna
@@ -434,17 +434,11 @@ controllers:
       kubernetes-mcp:
         image:
           repository: quay.io/containers/kubernetes_mcp_server
-          tag: v0.0.69
-          digest: sha256:5df586e2c7ced2a3125f6e78923388d80b69de0a2ad1470325b05318f12725bd
+          tag: v0.2.0
+          digest: sha256:2435ffc744a763df4df29369b222ff4dac98a23ac10493ecf464b7ececd483e0
           pullPolicy: IfNotPresent
         args:
-          - --port=8080
-          - --read-only
-          - --stateless
-          - --disable-multi-cluster
-          - --cluster-provider=in-cluster
-          - --toolsets=core
-          - --list-output=table
+          - --config=/etc/kubernetes-mcp/config.toml
         securityContext:
           allowPrivilegeEscalation: false
           readOnlyRootFilesystem: true
@@ -634,6 +628,17 @@ service:
         targetPort: 8081
 
 persistence:
+  mcp-config:
+    type: configMap
+    name: 'hermes-{{ .Values.profile.name }}-config'
+    items:
+      - key: mcp.toml
+        path: config.toml
+    advancedMounts:
+      main:
+        kubernetes-mcp:
+          - path: /etc/kubernetes-mcp
+            readOnly: true
   data:
     type: persistentVolumeClaim
     accessMode: ReadWriteOnce
