@@ -1,10 +1,4 @@
 apiVersion: v2
-description: A Helm chart for ollama
+description: Retained NFS storage for the retired Ollama service
 name: ollama
-version: 1.0.0
-appVersion: v1.0.0
-
-dependencies:
-  - name: ollama
-    repository: https://otwld.github.io/ollama-helm/
-    version: 1.25.0
+version: 1.1.0
