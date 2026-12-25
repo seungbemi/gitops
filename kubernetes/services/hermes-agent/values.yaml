@@ -19,7 +19,7 @@ profile:
 hermes:
   image: &hermesImage
     repository: nousresearch/hermes-agent
-    tag: v0.23.6
+    tag: v1.1.1
     digest: sha256:0baca7f8fc79c3cac0b06d3537e8d2e98b5ee1283f2d7d73a763d42cabfa579b
     pullPolicy: IfNotPresent
   configVersion: 56
